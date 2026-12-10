@@ -5,16 +5,16 @@ import {config} from '../web/config.js';
 import {validateConfig} from '../web/api.js';
 const read = p => readFile(p, 'utf8');
 
-test('web portal, PWA and package version are V018', async () => {
+test('web portal, PWA and package version are V019', async () => {
   const html = await read('web/index.html');
   const manifest = JSON.parse(await read('web/manifest.webmanifest'));
   const pkg = JSON.parse(await read('web/package.json'));
-  assert.match(html, /SW FAMILY V018/);
-  assert.match(html, /SW FAMILY · V018/);
+  assert.match(html, /SW FAMILY V019/);
+  assert.match(html, /SW FAMILY · V019/);
   assert.equal(JSON.parse(await read('package.json')).version, pkg.version);
   assert.match(html, /id="database-check"/);
-  assert.match(manifest.description, /V018/);
-  assert.equal(pkg.version, '0.18.0');
+  assert.match(manifest.description, /V019/);
+  assert.equal(pkg.version, '0.19.0');
 });
 
 test('web portal uses only the configured public Supabase key', () => {

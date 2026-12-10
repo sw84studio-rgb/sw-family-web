@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readReport,validIcon} from '../web/report.js';
+const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH3sAAAAASUVORK5CYII=';
+const base={schema:1,captured_at:'2026-12-10T00:00:00Z',day:'2026-12-10',zone:'UTC',usage_available:true,baseline:false,apps:[{package:'a.b',label:'sample',system:false,minutes:5}],added:[],removed:[]};const row=report=>({report,updated_at:'2026-12-10T00:01:00Z'});
+test('old report remains valid without battery or icon',()=>{const r=readReport(row(base));assert.equal(r.battery,null);assert.equal(r.apps[0].icon_png,null);assert.equal(r.apps[0].minutes,5);});
+test('optional battery and PNG icon accepted',()=>{const r=readReport(row({...base,battery:{level:49,charging:true},apps:[{...base.apps[0],icon_png:png}]}));assert.deepEqual(r.battery,{level:49,charging:true});assert.equal(r.apps[0].icon_png,png);});
+test('invalid extra fields are ignored, base data is preserved',()=>{for(const v of ['https://bad.example/a.png','data:image/svg+xml,evil','iVBORw0KGgo'+'A'.repeat(20000),null])assert.equal(validIcon(v),false);const r=readReport(row({...base,battery:{level:101,charging:true},apps:[{...base.apps[0],icon_png:'bad'}]}));assert.equal(r.battery,null);assert.equal(r.apps[0].icon_png,null);assert.equal(r.apps[0].minutes,5);});
