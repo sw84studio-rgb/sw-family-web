@@ -1,4 +1,4 @@
-# SW FAMILY WEB — V015
+# SW FAMILY WEB — V016
 
 아이폰 Safari 및 PC 브라우저에서 사용하는 **보호자 관리 웹 프로젝트**입니다. Android Studio 프로젝트와 분리되어 있으며 Android 소스는 포함하지 않습니다.
 
@@ -26,7 +26,7 @@
 1. 저장소 루트에 변경 파일을 덮어써서 업로드합니다. `.github` 폴더도 포함해야 합니다.
 2. 기본 브랜치가 `main`인지 확인합니다.
 3. GitHub 저장소 Settings → Pages → Build and deployment → Source를 `GitHub Actions`로 설정합니다.
-4. Actions에서 `SW FAMILY V015 Web Deploy` workflow 실행 결과를 확인합니다.
+4. Actions에서 `SW FAMILY V016 Web Deploy` workflow 실행 결과를 확인합니다.
 5. 배포 성공 후 `https://sw84studio-rgb.github.io/sw-family-web/`에서 새 버전을 확인합니다.
 6. Supabase Authentication의 Site URL 및 Redirect URLs가 실제 Pages 주소와 일치하는지 확인합니다.
 
@@ -37,7 +37,7 @@ Node.js 22 이상에서 프로젝트 루트에서 실행:
 bash tests/run-web-tests.sh
 ```
 
-로컬 JavaScript 구문 검사 및 자동 테스트 35개 통과. 실제 GitHub Pages 재배포, 브라우저 실계정 로그인, 실제 Supabase RLS 격리 테스트는 자동 테스트와 별개입니다.
+V016: 브라우저 기본 fetch 호출의 수신자 바인딩을 수정했습니다. 로컬 JavaScript 구문 검사 및 자동 테스트 36개 통과. 실제 Chromium에서 통신 모듈의 합성 JSON 응답 수신을 확인했습니다. 전체 페이지·실서버 연결 테스트는 아닙니다. 실제 GitHub Pages 재배포, 브라우저 실계정 로그인, 실제 Supabase RLS 격리 테스트는 자동 테스트와 별개입니다.
 
 ## 기능 제한
 현재 버전은 보호자 관리 웹 콘솔 시험판입니다. 자녀 기기의 실제 앱 강제 잠금, 상시 인터넷 필터, 실시간 사이트 접속 기록, 자동 정책 동기화, 실시간 푸시는 완성되지 않았습니다. 기존 Family Link를 유지하세요.

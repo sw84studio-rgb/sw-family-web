@@ -20,6 +20,7 @@ function explainError(error){
   if(code>=500)return `Supabase 서버 오류(HTTP ${code}). 잠시 후 다시 시도하세요.`;
   return `Supabase가 요청에 응답했지만 처리하지 못했습니다(HTTP ${code}).`;
  }
+ if(/Illegal invocation/i.test(message))return '웹 내부 통신 함수 오류입니다. 브라우저 설정이나 Supabase SQL을 변경하지 마세요.';
  if(error instanceof TypeError||/Failed to fetch|NetworkError|Load failed/i.test(message))return '브라우저가 Supabase에 연결하지 못했습니다. DNS, VPN, 광고 차단, CORS 또는 네트워크를 확인하세요.';
  return message||'요청에 실패했습니다. 입력값, 네트워크 및 서버 설정을 확인하세요.';
 }

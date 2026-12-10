@@ -13,7 +13,8 @@ export function validateConfig(c) {
 }
 export function validId(id){return typeof id==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);}
 export class FamilyApi {
-  constructor(config, transport=fetch){Object.assign(this,validateConfig(config));this.transport=transport;this.access=null;this.onSessionExpired=null;}
+  // Native browser fetch requires its global receiver, even when stored on an instance.
+  constructor(config, transport=globalThis.fetch.bind(globalThis)){Object.assign(this,validateConfig(config));this.transport=transport;this.access=null;this.onSessionExpired=null;}
   async request(path, method='GET', body, authenticated=true, prefer=null){
     if(authenticated&&!this.access)throw Error('먼저 보호자로 로그인하세요.');
     const token=authenticated?this.access:null;
