@@ -7,11 +7,27 @@ const $=id=>document.getElementById(id);
 if(location.hash && /(?:access_token|refresh_token|error_description)=/.test(location.hash)){history.replaceState(null,'',location.pathname+location.search);}
 let api=null,busy=false,expires=0,clock=null,selected=null,report=null;
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
+function explainError(error){
+ const message=error instanceof Error?error.message:String(error||'');
+ if(error?.name==='AbortError')return 'Supabase 응답 시간 초과(15초). 프로젝트 상태와 네트워크를 확인하세요.';
+ const match=message.match(/HTTP (\d{3})/);
+ if(match){
+  const code=Number(match[1]);
+  if(code===400)return '요청 형식 오류(HTTP 400). 서버 연동 설정과 테이블 구조를 확인하세요.';
+  if(code===401)return '인증 거부(HTTP 401). 로그인 정보, 이메일 인증 또는 공개 API 키를 확인하세요.';
+  if(code===403)return '권한 거부(HTTP 403). 요청은 서버에 도착했지만 현재 역할의 접근 권한이 없습니다. RLS/GRANT 설정을 확인하세요.';
+  if(code===404)return '요청 경로 또는 데이터베이스 테이블을 찾지 못했습니다(HTTP 404). 배포 주소와 DB 스키마를 확인하세요.';
+  if(code>=500)return `Supabase 서버 오류(HTTP ${code}). 잠시 후 다시 시도하세요.`;
+  return `Supabase가 요청에 응답했지만 처리하지 못했습니다(HTTP ${code}).`;
+ }
+ if(error instanceof TypeError||/Failed to fetch|NetworkError|Load failed/i.test(message))return '브라우저가 Supabase에 연결하지 못했습니다. DNS, VPN, 광고 차단, CORS 또는 네트워크를 확인하세요.';
+ return message||'요청에 실패했습니다. 입력값, 네트워크 및 서버 설정을 확인하세요.';
+}
 function clearCode(){clearInterval(clock);clock=null;expires=0;$('code').textContent='';$('codebox').hidden=true;}
 function closeReport(){selected=null;report=null;$('report-panel').hidden=true;$('app-rows').replaceChildren();$('report-meta').textContent='';$('report-changes').textContent='';$('report-summary').textContent='';$('app-search').value='';$('include-system').checked=false;}
 function showAccount(){const logged=!!api?.access;$('account').hidden=logged;$('panel').hidden=!logged;if(!logged){closePolicy();closeReport();clearCode();$('devices').replaceChildren();$('label').value='';}}
 function controls(){document.querySelectorAll('#account button,#account input,#panel button,#panel input').forEach(x=>{if(!x.closest('#schedule-panel'))x.disabled=busy||!api;});}
-async function run(task){if(busy||!api)return;busy=true;controls();status('서버 확인 중…');try{await task();}catch(e){status(e instanceof Error&&e.message.startsWith('서버 요청 실패')?e.message:'요청에 실패했습니다. 입력값, 네트워크 및 서버 설정을 확인하세요.',true);showAccount();}finally{busy=false;controls();}}
+async function run(task){if(busy||!api)return;busy=true;controls();status('서버 확인 중…');try{await task();}catch(e){status(explainError(e),true);showAccount();}finally{busy=false;controls();}}
 function list(rows){closePolicy();closeReport();const container=$('devices');container.replaceChildren();if(!Array.isArray(rows))throw Error('기기 목록 형식 오류');if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='연결된 기기가 없습니다.';container.append(p);return;}
   for(const d of rows){const line=document.createElement('div');line.className='device';const text=document.createElement('div');const title=document.createElement('strong');title.textContent=d.label;const sub=document.createElement('small');const date=new Date(d.created_at);sub.textContent='등록: '+(Number.isNaN(date.getTime())?'확인 불가':date.toLocaleString('ko-KR'));text.append(title,sub);const button=document.createElement('button');button.className='secondary';button.textContent='연결 해제';button.addEventListener('click',()=>{if(!confirm('이 기기의 연결을 해제할까요?'))return;run(async()=>{list(await api.remove(d.id));status('기기 연결 해제 완료');});});const view=document.createElement('button');view.className='secondary';view.textContent='앱 보고서';view.addEventListener('click',()=>run(async()=>{closePolicy();closeReport();const data=readReport(await api.appReport(d.id));selected=d;report=data;$('report-title').textContent=d.label+' · 앱 보고서';$('report-panel').hidden=false;renderReport();status('보고서 조회 완료');}));const actions=document.createElement('div');actions.className='device-actions';const policy=document.createElement('button');policy.className='secondary';policy.textContent='시간표 설정';policy.addEventListener('click',()=>{closeReport();openPolicy(api,d);});actions.append(view,policy,button);line.append(text,actions);container.append(line);}
 }
@@ -27,7 +43,14 @@ $('app-search').addEventListener('input',renderReport);$('include-system').addEv
 $('delete-report').addEventListener('click',()=>{if(!selected||!confirm('서버의 최신 앱 보고서를 삭제할까요?'))return;run(async()=>{await api.deleteAppReport(selected.id);report=null;renderReport();status('서버 보고서 삭제 완료');});});
 try{api=new FamilyApi(config);api.onSessionExpired=()=>{showAccount();status('로그인 시간이 만료되었습니다. 다시 로그인하세요.',true);};status('보호자로 로그인하세요.');}catch(e){status(e.message,true);}
 showAccount();controls();
-$('server-check').addEventListener('click',()=>run(async()=>{await api.checkServer();status('인증 서버 응답 확인 완료 · 로그인 및 RLS 검증은 별도');}));
+$('server-check').addEventListener('click',()=>run(async()=>{
+ const health=await api.checkServer();
+ status(`인증 서버 정상 · ${health.name} ${health.version} 응답 확인 · 데이터베이스 쿼리는 보호자 로그인 후 별도 검사`);
+}));
+$('database-check').addEventListener('click',()=>run(async()=>{
+ await api.checkDatabase();
+ status('데이터베이스 조회 경로 정상 · 보호자 인증 SELECT 요청 성공 · LIMIT 0으로 실제 행은 읽지 않았습니다. RLS의 실제 데이터 격리는 별도 검증이 필요합니다.');
+}));
 $('login-form').addEventListener('submit',e=>{e.preventDefault();const email=$('email').value.trim(),password=$('password').value;$('password').value='';run(async()=>{await api.login(email,password);showAccount();list(await api.devices());status('로그인 완료 · 관리 시험판');});});
 $('register').addEventListener('click',()=>{if(!$('login-form').reportValidity())return;const email=$('email').value.trim(),password=$('password').value;$('password').value='';run(async()=>{await api.register(email,password);status('가입 요청 완료. 이메일 인증 후 다시 로그인하세요.');});});
 $('logout').addEventListener('click',()=>run(async()=>{try{await api.logout();status('로그아웃 완료');}catch{status('로컬 로그아웃 완료. 서버 세션 종료는 확인되지 않았습니다.',true);}finally{showAccount();}}));

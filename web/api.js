@@ -31,7 +31,16 @@ export class FamilyApi {
       return text?JSON.parse(text):null;
     } finally {clearTimeout(timeout);}
   }
-  async checkServer(){const result=await this.request('/auth/v1/settings','GET',undefined,false);if(!result||typeof result!=='object'||Array.isArray(result))throw Error('서버 응답 형식 오류');return true;}
+  async checkServer(){
+    const result=await this.request('/auth/v1/health','GET',undefined,false);
+    if(!result||typeof result!=='object'||Array.isArray(result)||result.name!=='GoTrue'||typeof result.version!=='string'||!result.version)throw Error('인증 서버 Health 응답 형식 오류');
+    return {name:result.name,version:result.version,description:typeof result.description==='string'?result.description:''};
+  }
+  async checkDatabase(){
+    const rows=await this.request('/rest/v1/sw_family_devices?select=id&limit=0');
+    if(!Array.isArray(rows)||rows.length!==0)throw Error('데이터베이스 읽기 전용 검사 응답 형식 오류');
+    return {table:'sw_family_devices',rowsReturned:0};
+  }
   async register(email,password){
     await this.request('/auth/v1/signup','POST',{email,password},false);
   }
