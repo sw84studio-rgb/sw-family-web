@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {acceptReportResponse} from '../web/report-refresh.js';
+const start={id:'one',token:'session-1',epoch:3},current={busy:false,loggedIn:true,token:'session-1',epoch:3,selectedId:'one',activeId:'one'};
+test('valid current report accepted',()=>assert.equal(acceptReportResponse(start,current),true));
+test('stale device, request, logout, and overlapping action rejected',()=>{for(const change of [{busy:true},{loggedIn:false},{token:'session-2'},{epoch:4},{selectedId:'two'},{activeId:'two'}])assert.equal(acceptReportResponse(start,{...current,...change}),false);});
+test('polling is read-only, scoped to visible authenticated device',async()=>{const s=await readFile('web/app.js','utf8');const p=s.slice(s.indexOf('async function pollReport'));assert.match(p,/document.hidden\|\|busy\|\|polling\|\|!api\?\.access/);assert.match(p,/api.appReport\(id\)/);assert.match(p,/setInterval\(pollReport,60000\)/);assert.doesNotMatch(p,/api\.(remove|deleteAppReport|savePolicy|createCode)/);});

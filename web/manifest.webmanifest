@@ -1,1 +1,32 @@
-{"id":"./","name":"SW FAMILY 보호자","short_name":"SW FAMILY","lang":"ko","start_url":"./","scope":"./","display":"standalone","background_color":"#edf3f5","theme_color":"#244b55","description":"SW FAMILY V016 시간표 및 원격 설정 시험판"}
+{
+  "id": "./",
+  "name": "SW FAMILY 보호자",
+  "short_name": "SW FAMILY",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf3f5",
+  "theme_color": "#244b55",
+  "description": "SW FAMILY V018 보호자 관리 대시보드",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
