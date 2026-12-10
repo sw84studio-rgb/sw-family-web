@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {FamilyApi,validateConfig,validId} from '../web/api.js';
+const config={url:'https://test-project.supabase.co/',key:'sb_publishable_TEST123'};
+const id='8c23db81-377b-4af0-9e69-1234567890ab';
+const jwt=role=>'header.'+Buffer.from(JSON.stringify({role})).toString('base64url')+'.signature';
+const response=(value,status=200)=>({ok:status>=200&&status<300,status,text:async()=>value===null?'':JSON.stringify(value)});
+function mock(responses){const calls=[];const api=new FamilyApi(config,async(url,options)=>{calls.push({url,options});assert.ok(responses.length,'unexpected call');return responses.shift();});return{api,calls};}
+test('valid project and publishable key',()=>assert.equal(validateConfig(config).url,'https://test-project.supabase.co'));
+test('legacy anon accepted, service key rejected',()=>{assert.equal(validateConfig({...config,key:jwt('anon')}).key,jwt('anon'));assert.throws(()=>validateConfig({...config,key:jwt('service_role')}));assert.throws(()=>validateConfig({...config,key:'sb_secret_123'}));});
+test('non-Supabase and malformed endpoints rejected',()=>{for(const url of ['http://test.supabase.co','https://test.supabase.co.evil.com','https://test.supabase.co@evil.com','https://test.supabase.co/path','https://YOUR-PROJECT.supabase.co'])assert.throws(()=>validateConfig({...config,url}));});
+test('login sends auth request without bearer then authenticated list',async()=>{const {api,calls}=mock([response({access_token:'parent-token',user:{is_anonymous:false}}),response([])]);await api.login('a@example.com','test-pass');assert.equal(await api.devices().then(x=>x.length),0);assert.equal(calls[0].options.headers.Authorization,undefined);assert.equal(calls[1].options.headers.Authorization,'Bearer parent-token');assert.equal(calls[1].options.redirect,'error');});
+test('anonymous parent sign-in blocked',async()=>{const {api}=mock([response({access_token:'child',user:{is_anonymous:true}})]);await assert.rejects(api.login('x','y'));assert.equal(api.access,null);});
+test('unauthenticated device fetch blocked',async()=>{const {api,calls}=mock([]);await assert.rejects(api.devices());assert.equal(calls.length,0);});
+test('code creation sends label only',async()=>{const {api,calls}=mock([response(id)]);api.access='parent';assert.equal(await api.createCode(' 테스트 '),id);assert.deepEqual(JSON.parse(calls[0].options.body),{p_label:'테스트'});});
+test('invalid code response and blank label rejected',async()=>{const {api}=mock([response('bad')]);api.access='parent';await assert.rejects(api.createCode(''));await assert.rejects(api.createCode('test'));assert.ok(validId(id));assert.ok(!validId(id+'?x'));});
+test('remove checks server result',async()=>{const {api,calls}=mock([response(null,204),response([])]);api.access='parent';assert.deepEqual(await api.remove(id),[]);assert.equal(calls[0].options.method,'DELETE');assert.match(calls[0].url,new RegExp(id+'$'));});
+test('remove fails when relation still exists',async()=>{const {api}=mock([response(null,204),response([{id}])]);api.access='parent';await assert.rejects(api.remove(id));});
+test('expired session cleared on 401',async()=>{const {api}=mock([response({message:'secret'},401)]);api.access='parent';await assert.rejects(api.devices(),/HTTP 401/);assert.equal(api.access,null);});
+test('logout clears local session even if network fails',async()=>{const {api}=mock([response(null,500)]);api.access='parent';await assert.rejects(api.logout());assert.equal(api.access,null);});
+test('registration sends email and password only',async()=>{const {api,calls}=mock([response({id})]);await api.register('a@example.com','pw');assert.deepEqual(JSON.parse(calls[0].options.body),{email:'a@example.com',password:'pw'});assert.equal(api.access,null);});

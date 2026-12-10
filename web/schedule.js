@@ -1,0 +1,11 @@
+// Schedule starts on selected days (Monday bit 0), ends exclusively; midnight belongs to previous start day.
+export const slots=['bed_weekday','bed_weekend','study','school'];
+export const labels={bed_weekday:'평일 취침',bed_weekend:'주말 취침',study:'공부',school:'학교'};
+const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+export function validSlot(s){return Array.isArray(s)&&s.length===3&&integer(s[0],0,127)&&integer(s[1],0,1439)&&integer(s[2],0,1439)&&(s[0]===0||s[1]!==s[2]);}
+export function validatePolicy(p){if(!p||!(p.daily_limit===null||integer(p.daily_limit,0,1440))||typeof p.pause_requested!=='boolean'||!slots.every(k=>validSlot(p[k])))throw Error('시간표 형식 오류');return Object.fromEntries([['daily_limit',p.daily_limit],['pause_requested',p.pause_requested],...slots.map(k=>[k,[...p[k]]])]);}
+export function active(s,day,minute){if(!validSlot(s)||!integer(day,0,6)||!integer(minute,0,1439))throw Error('시간표 형식 오류');const [mask,start,end]=s;const today=(mask&(1<<day))!==0,prev=(mask&(1<<((day+6)%7)))!==0;return start<end?today&&minute>=start&&minute<end:start>end?today&&minute>=start||prev&&minute<end:false;}
+export function evaluateSchedule(p,day,minute,exempt=false){p=validatePolicy(p);const modes=slots.filter(k=>active(p[k],day,minute));return {modes,restricted:!exempt&&(p.pause_requested||modes.length>0),exempt,pause:p.pause_requested};}
+export function parseTime(s){if(typeof s!=='string'||!/^\d{2}:\d{2}$/.test(s))throw Error('시간 형식 오류');const [h,m]=s.split(':').map(Number);if(!integer(h,0,23)||!integer(m,0,59))throw Error('시간 형식 오류');return h*60+m;}
+export function formatTime(n){if(!integer(n,0,1439))throw Error('시간 형식 오류');return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;}
+export function preset(name){const p={daily_limit:null,pause_requested:false,bed_weekday:[0,1320,420],bed_weekend:[0,1320,420],study:[0,1080,1200],school:[0,480,900]};if(name==='standard')Object.assign(p,{daily_limit:180,bed_weekday:[31,1320,420],bed_weekend:[96,1380,480]});else if(name==='light')Object.assign(p,{daily_limit:240,bed_weekday:[31,1380,420],bed_weekend:[96,1410,480]});else if(name==='strict')Object.assign(p,{daily_limit:60,bed_weekday:[31,1260,420],bed_weekend:[96,1320,480]});else if(name!=='off')throw Error('프리셋 오류');return p;}
