@@ -1,3 +1,4 @@
+import {contactNumber,readContacts} from './contacts.js';
 import {validatePolicy} from './schedule.js';
 export function validateConfig(c) {
   const url = String(c.url || '').trim().replace(/\/+$/,'').toLowerCase();
@@ -57,8 +58,36 @@ export class FamilyApi {
     const code=await this.request('/rest/v1/rpc/sw_family_create_code','POST',{p_label:value});
     if(!validId(code))throw Error('등록번호 응답 형식이 올바르지 않습니다.');return code;
   }
+  async usageHistory(id){
+    if(!validId(id))throw Error('기기 식별자 오류');
+    const rows=await this.request('/rest/v1/sw_family_usage_days?select=day,report,updated_at&device_id=eq.'+id+'&order=day.desc&limit=7');
+    if(!Array.isArray(rows)||rows.length>7)throw Error('날짜별 기록 응답 오류');return rows;
+  }
+  async deleteUsageHistory(id){
+    if(!validId(id))throw Error('기기 식별자 오류');
+    if(await this.request('/rest/v1/rpc/sw_family_delete_usage_history','POST',{p_device_id:id})!==true)throw Error('기록 삭제 결과 확인 실패');
+  }
+  async pendingCode(){
+    const r=await this.request('/rest/v1/rpc/sw_family_get_pending_code','POST',{});
+    if(r===null)return null;
+    if(!r||!validId(r.code)||typeof r.label!=='string'||r.label.length>120||typeof r.expires_at!=='string'||!Number.isFinite(Date.parse(r.expires_at)))throw Error('등록번호 응답 오류');
+    return r;
+  }
+  async timeRequests(id){
+    if(!validId(id))throw Error('기기 식별자 오류');
+    const rows=await this.request('/rest/v1/sw_family_time_requests?select=id,device_id,app_package,created_at,expires_at,state,approved_minutes,decided_at&device_id=eq.'+id+'&order=created_at.desc&limit=20');
+    if(!Array.isArray(rows)||rows.length>20||rows.some(r=>!validId(r.id)||r.device_id!==id||![null,'pending','approved','denied','expired'].includes(r.state)||r.state===null||!(r.app_package===null||(typeof r.app_package==='string'&&r.app_package.length<=255))||!Number.isFinite(Date.parse(r.created_at))||!Number.isFinite(Date.parse(r.expires_at))||!(r.approved_minutes===null||[5,10,15,30,60].includes(r.approved_minutes))||(r.state==='approved')!==(r.approved_minutes!==null)||((r.state==='approved'||r.state==='denied')&&!Number.isFinite(Date.parse(r.decided_at)))))throw Error('추가시간 요청 응답 오류');
+    return rows;
+  }
+  async decideTimeRequest(id,minutes){
+    if(!validId(id)||!(minutes===null||[5,10,15,30,60].includes(minutes)))throw Error('승인 정보 오류');
+    const ok=await this.request('/rest/v1/rpc/sw_family_decide_time_request','POST',{p_request_id:id,p_minutes:minutes});
+    if(ok!==true)throw Error('요청 처리 결과를 확인하지 못했습니다.');
+  }
   async appReport(id){if(!validId(id))throw Error('기기 식별자가 올바르지 않습니다.');const rows=await this.request('/rest/v1/sw_family_app_reports?select=report,updated_at&device_id=eq.'+id);if(!Array.isArray(rows)||rows.length>1)throw Error('보고서 응답 오류');return rows[0]||null;}
   async deleteAppReport(id){if(!validId(id))throw Error('기기 식별자가 올바르지 않습니다.');await this.request('/rest/v1/sw_family_app_reports?device_id=eq.'+id,'DELETE');if(await this.appReport(id))throw Error('보고서가 삭제되지 않았습니다.');}
+  async contacts(id){if(!validId(id))throw Error('기기 식별자 오류');return readContacts(await this.request('/rest/v1/sw_family_contacts?select=device_id,contact1,contact2&device_id=eq.'+id),id);}
+  async saveContacts(id,first,second){if(!validId(id))throw Error('기기 식별자 오류');const contact1=contactNumber(first),contact2=contactNumber(second);const rows=await this.request('/rest/v1/sw_family_contacts?on_conflict=device_id','POST',{device_id:id,contact1,contact2},true,'resolution=merge-duplicates,return=representation');if(!Array.isArray(rows)||rows.length!==1)throw Error('저장 확인 실패');const result=readContacts(rows,id);if(result.contact1!==contact1||result.contact2!==contact2)throw Error('저장 확인 실패');return result;}
   async policy(id){if(!validId(id))throw Error('기기 식별자 오류');const rows=await this.request('/rest/v1/sw_family_policies?select=device_id,daily_limit,pause_requested,bed_weekday,bed_weekend,study,school&device_id=eq.'+id);if(!Array.isArray(rows)||rows.length>1||rows.some(r=>r.device_id!==id))throw Error('정책 응답 오류');return rows.length?validatePolicy(rows[0]):null;}
   async savePolicy(id,policy){if(!validId(id))throw Error('기기 식별자 오류');const p=validatePolicy(policy);const rows=await this.request('/rest/v1/sw_family_policies?on_conflict=device_id','POST',{device_id:id,...p},true,'resolution=merge-duplicates,return=representation');if(!Array.isArray(rows)||rows.length!==1||rows[0].device_id!==id||JSON.stringify(validatePolicy(rows[0]))!==JSON.stringify(p))throw Error('서버 저장 확인 실패');return p;}
   async remove(id){if(!validId(id))throw Error('기기 식별자가 올바르지 않습니다.');await this.request('/rest/v1/sw_family_devices?id=eq.'+id,'DELETE');const remaining=await this.devices();if(remaining.some(d=>d.id===id))throw Error('서버에서 연결이 해제되지 않았습니다.');return remaining;}

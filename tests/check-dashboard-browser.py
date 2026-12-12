@@ -31,7 +31,7 @@ with sync_playwright() as p:
  for width in [390,1280]:
   page=b.new_page(viewport={'width':width,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.route('**/*',reply)
   page.goto('https://sw-family.test/',wait_until='load',timeout=12000);page.locator('#email').fill('test@example.com');page.locator('#password').fill('test-password');page.locator('#login').click();page.wait_for_function("document.querySelector('#home-total').textContent.includes('35분')");assert page.locator('#home-rows').inner_text().find('시험 앱')>=0
-  page.locator('[data-tab=device]').click();assert page.locator('#tab-device').is_visible();assert '미연동' in page.locator('#tab-device').inner_text()
+  page.locator('[data-tab=device]').click();assert page.locator('#tab-device').is_visible();assert '미연동' in page.locator('#tab-device').inner_text();assert '앱 1개' in page.locator('#report-receipt').inner_text();assert '배터리 미수신' in page.locator('#report-receipt').inner_text()
   page.locator('[data-tab=apps]').click();assert page.locator('#app-rows').is_visible();assert '시험 앱' in page.locator('#app-rows').inner_text()
   page.locator('[data-tab=settings]').click();page.locator('#open-schedule').click();page.wait_for_function("document.querySelector('#schedule-status').textContent.includes('저장된 설정이 없습니다')");page.locator('#schedule-close').click()
   page.locator('#device-select').select_option(ids[1]);page.wait_for_function("document.querySelector('#report-meta').textContent.includes('전송된 보고서가 없습니다')");page.locator('[data-tab=home]').click();assert page.locator('#home-total').inner_text()=='보고서 없음'
