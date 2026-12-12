@@ -2,6 +2,7 @@ import {createMapPanel} from './naver-map-panel.js';
 import {acceptReportResponse} from './report-refresh.js';
 import {openContacts,closeContacts} from './contacts-ui.js';
 import {openPolicy,closePolicy} from './schedule-ui.js';
+import {openInternet,closeInternet} from './internet-ui.js';
 import {config} from './config.js';
 import {FamilyApi} from './api.js';
 import {readReport,isCountedApp,filterApps,summarizeApps,reportReceipt,readUsageHistory} from './report.js';
@@ -30,12 +31,12 @@ function explainError(error){
 }
 function clearCode(){clearInterval(clock);clock=null;expires=0;$('code').textContent='';$('codebox').hidden=true;}
 function closeReport(){reportEpoch++;requestSequence++;historySequence++;historyRows=[];historyError="";requestRows=[];requestError="";selected=null;report=null;reportReadError="";renderRequests();renderHistory();$('report-panel').hidden=true;$('app-rows').replaceChildren();$('report-meta').textContent='';$('report-changes').textContent='';$('report-summary').textContent='';$('app-search').value='';$('include-system').checked=false;renderHome();renderDevice();}
-function showAccount(){const logged=!!api?.access;$('account').hidden=logged;$('panel').hidden=!logged;if(!logged){closePolicy();closeContacts();closeReport();clearCode();$('devices').replaceChildren();$('label').value='';activeDevice=null;deviceRows=[];$('device-select').replaceChildren();renderDevice();switchTab('home');}}
+function showAccount(){const logged=!!api?.access;$('account').hidden=logged;$('panel').hidden=!logged;if(!logged){closePolicy();closeContacts();closeInternet();closeReport();clearCode();$('devices').replaceChildren();$('label').value='';activeDevice=null;deviceRows=[];$('device-select').replaceChildren();renderDevice();switchTab('home');}}
 function controls(){document.querySelectorAll('#account button,#account input,#panel button,#panel input,#panel select').forEach(x=>{if(!x.closest('#schedule-panel')&&!x.closest('#contacts-panel'))x.disabled=busy||!api;});}
 async function run(task){if(busy||!api)return;busy=true;reportEpoch++;controls();status('서버 확인 중…');try{await task();}catch(e){status(explainError(e),true);showAccount();}finally{busy=false;controls();}}
 function switchTab(tab){
  if(tab!=='device')locationMap.close();
- if(tab!=='settings')closeContacts();
+ if(tab!=='settings'){closeContacts();closeInternet();}
  for(const el of document.querySelectorAll('.tab-pane'))el.hidden=el.id!=='tab-'+tab;
  for(const el of document.querySelectorAll('#dashboard-nav button')){if(el.dataset.tab===tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');}
 }
@@ -113,7 +114,7 @@ function renderHome(){
  if(!rows.children.length){const p=document.createElement('p');p.className='hint';p.textContent='오늘 사용한 앱 정보가 아직 없습니다.';rows.append(p);}
 }
 async function loadReport(d){closeReport();if(!d)return;selected=d;$('report-title').textContent=d.label+' · 앱 보고서';$('report-panel').hidden=false;const token=api.access,epoch=reportEpoch;const accept=()=>!!api.access&&api.access===token&&reportEpoch===epoch&&selected?.id===d.id&&activeDevice?.id===d.id;try{const next=readReport(await api.appReport(d.id));if(!accept())return;report=next;renderReport();}catch(e){if(!accept())return;reportReadError=explainError(e);$('report-meta').textContent='보고서 조회 실패: '+reportReadError;renderHome();renderDevice();}if(accept())await Promise.all([refreshRequests(),refreshHistory()]);}
-async function list(rows){closePolicy();closeContacts();closeReport();const container=$('devices');container.replaceChildren();if(!Array.isArray(rows))throw Error('기기 목록 형식 오류');deviceRows=rows;const old=activeDevice?.id;activeDevice=rows.find(d=>d.id===old)||rows[0]||null;const select=$('device-select');select.replaceChildren();if(!rows.length){const opt=document.createElement('option');opt.textContent='연결된 기기 없음';opt.value='';select.append(opt);const p=document.createElement('p');p.className='hint';p.textContent='연결된 기기가 없습니다.';container.append(p);}
+async function list(rows){closePolicy();closeContacts();closeInternet();closeReport();const container=$('devices');container.replaceChildren();if(!Array.isArray(rows))throw Error('기기 목록 형식 오류');deviceRows=rows;const old=activeDevice?.id;activeDevice=rows.find(d=>d.id===old)||rows[0]||null;const select=$('device-select');select.replaceChildren();if(!rows.length){const opt=document.createElement('option');opt.textContent='연결된 기기 없음';opt.value='';select.append(opt);const p=document.createElement('p');p.className='hint';p.textContent='연결된 기기가 없습니다.';container.append(p);}
  for(const d of rows){const opt=document.createElement('option');opt.value=d.id;opt.textContent=d.label;select.append(opt);const line=document.createElement('div');line.className='device';const title=document.createElement('strong');title.textContent=d.label;const button=document.createElement('button');button.className='secondary';button.textContent='연결 해제';button.addEventListener('click',()=>{if(!confirm('연결을 해제하면 이 기기의 최신 보고서와 시간표가 삭제될 수 있습니다. 단순 등록번호 확인을 위해 해제하지 마세요. 계속하시겠습니까?'))return;run(async()=>{await list(await api.remove(d.id));status('기기 연결 해제 완료');});});line.append(title,button);container.append(line);}
  if(activeDevice)select.value=activeDevice.id;renderDevice();await loadReport(activeDevice);
 }
@@ -151,9 +152,10 @@ $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.write
 for(const b of document.querySelectorAll('#dashboard-nav button'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
 $('home-apps').addEventListener('click',()=>{$('app-search').value='';renderReport();switchTab('apps');});
 $('quick-refresh').addEventListener('click',()=>run(async()=>{await list(await api.devices());status('기기 및 보고서 새로고침 완료');}));
-$('device-select').addEventListener('change',()=>run(async()=>{activeDevice=deviceRows.find(d=>d.id===$('device-select').value)||null;closePolicy();closeContacts();renderDevice();await loadReport(activeDevice);status('선택 기기 조회 완료');}));
-$('open-contacts').addEventListener('click',()=>{if(!activeDevice){status('먼저 관리할 기기를 선택하세요.',true);return;}closePolicy();openContacts(api,activeDevice);});
-$('open-schedule').addEventListener('click',()=>{if(!activeDevice){status('먼저 관리할 기기를 선택하세요.',true);return;}closeContacts();openPolicy(api,activeDevice);});
+$('device-select').addEventListener('change',()=>run(async()=>{activeDevice=deviceRows.find(d=>d.id===$('device-select').value)||null;closePolicy();closeContacts();closeInternet();renderDevice();await loadReport(activeDevice);status('선택 기기 조회 완료');}));
+$('open-contacts').addEventListener('click',()=>{if(!activeDevice){status('먼저 관리할 기기를 선택하세요.',true);return;}closePolicy();closeInternet();openContacts(api,activeDevice);});
+$('open-internet').addEventListener('click',()=>{if(!activeDevice){status('먼저 관리할 기기를 선택하세요.',true);return;}closeContacts();closePolicy();openInternet(api,activeDevice);});
+$('open-schedule').addEventListener('click',()=>{if(!activeDevice){status('먼저 관리할 기기를 선택하세요.',true);return;}closeContacts();closeInternet();openPolicy(api,activeDevice);});
 
 // Only refresh the active authenticated view; never call writes from the polling path.
 async function pollReport(){

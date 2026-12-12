@@ -2,7 +2,7 @@
   "name": "sw-family-web-full",
   "private": true,
   "type": "module",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "scripts": {
     "test": "bash tests/run-web-tests.sh"
   }
