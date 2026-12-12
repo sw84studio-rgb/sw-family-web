@@ -21,7 +21,7 @@ export function createMapPanel(doc,win){
   if(!frame||event.source!==frame.contentWindow||event.origin!=='null'||!event.data||typeof event.data!=='object')return;
   if(event.data.type==='sw-map-ready'&&!sent&&current){sent=true;const {lat,lng,accuracy_m}=current;frame.contentWindow.postMessage({type:'sw-map-coordinate',lat,lng,accuracy_m},'*');}
   else if(sent&&event.data.type==='sw-map-initialized'){win.clearTimeout(timeout);status.textContent='지도 초기화 완료 · 마지막 측정 위치 (실시간 아님)';}
-  else if(event.data.type==='sw-map-error'){const auth=event.data.reason==='auth';close();status.textContent=auth?'네이버 지도 인증 실패 · Client ID 및 등록 도메인 확인':'지도 불러오기 실패 · 네트워크 및 SDK 환경 확인';}
+  else if(event.data.type==='sw-map-error'){const reason=event.data.reason;close();status.textContent=reason==='auth'?'네이버 지도 인증 실패 · Client ID 및 등록 도메인 확인':reason==='network'?'지도 SDK 다운로드 실패 · 네트워크 또는 차단 설정 확인':reason==='sdk'?'지도 SDK 초기화 실패 · 브라우저 환경 확인':reason==='coordinate'?'지도 입력값 확인 실패':'지도 불러오기 실패 · 네트워크 및 SDK 환경 확인';}
  });
  return {update,close};
 }

@@ -87,7 +87,7 @@ function renderDevice(){
  $('device-model').textContent=info?`${info.manufacturer} ${info.model} · Android ${info.android}`:'기기 정보 보고서 없음';
  $('device-screen').textContent=info?.screen_interactive===true?'활성':info?.screen_interactive===false?'비활성':'확인 불가';
  $('device-location').textContent=reportReadError?'조회 실패 · 위치 숨김':loc?`${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`:info?.location_shared===false?'공유 꺼짐':'확인 불가';
- $('location-meta').textContent=reportReadError?'서버에서 현재 공유 상태를 확인할 수 없습니다.':loc?`마지막 확인 위치 · 정확도 약 ${Math.round(loc.accuracy_m)}m · ${new Date(loc.measured_at).toLocaleString('ko-KR')}`:'좌표 미수신 · 위치 권한/공유 및 확장 서버 규칙 확인';
+ $('location-meta').textContent=reportReadError?'서버에서 현재 공유 상태를 확인할 수 없습니다.':loc?`마지막 확인 위치 · 추정 오차 반경 약 ${Math.round(loc.accuracy_m)}m · 측정 ${new Date(loc.measured_at).toLocaleString('ko-KR')} · 실시간 아님`:'좌표 미수신 · 위치 권한/공유 및 확장 서버 규칙 확인';
  locationMap.update(!reportReadError&&current&&activeDevice?{deviceId:activeDevice.id,location:loc}:null);
  const permission=v=>v===true?'허용':v===false?'미허용':'확인 불가';
  $('device-permissions').textContent=info?`사용량 ${permission(info.usage_permission)} · 알림 ${permission(info.notification_permission)} · 위치 ${permission(info.location_permission)} · 백그라운드 위치 ${permission(info.background_location_permission)}`:'권한 정보 보고서 없음';
