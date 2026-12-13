@@ -20,3 +20,61 @@
 .history-day{padding:6px 0;border-bottom:1px solid #e0e6f0}.history-day summary{font-size:14px}.history-app{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}.history-app small{flex:none}
 
 .naver-location-frame{display:block;border:1px solid #dce5e8;border-radius:12px;width:100%;height:clamp(280px,48vh,460px);background:#eef3f9}#naver-map-panel h2{margin:0}#naver-map-panel .heading{margin-bottom:8px}#naver-map-host{margin-top:10px}
+
+/* V034: compact parent console and dedicated internet controls. */
+section{padding:16px;margin:8px 0;border-radius:16px;box-shadow:0 2px 10px #203b6209}
+.dashboard-head{align-items:center;gap:8px;padding:10px 12px}
+.dashboard-head>div:first-child{flex:1 1 auto;min-width:0}
+.dashboard-head>.head-actions{flex:0 0 auto}
+.dashboard-head select{width:100%;min-width:0}
+.head-actions{display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;justify-content:flex-end;align-self:center;flex:0 0 auto}
+.head-actions button{min-height:40px;padding:7px 9px;font-size:13px;white-space:nowrap}
+.actions{display:flex;flex-direction:row;gap:8px;margin-top:12px}
+.actions button{flex:1 1 0;min-width:0;white-space:nowrap;padding:8px 7px;font-size:14px}
+.device-actions{display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;flex:none}
+.device-actions button{min-height:38px;padding:6px 8px;white-space:nowrap}
+#dashboard-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#dashboard-nav button{font-size:14px}
+#device-details{margin:10px 0;background:#fff;border:1px solid #e0e6f0;border-radius:14px;padding:10px 14px}
+#device-details>summary{padding:4px 0;font-size:15px}
+#device-details section{box-shadow:none;border:0;border-radius:0;padding:10px 0;margin:6px 0;border-bottom:1px solid #edf0f6}
+#device-details section:last-child{border-bottom:0}
+#tab-internet section{padding:16px}
+#internet-mode{width:100%;min-height:46px;border:1px solid #d1daea;border-radius:10px;background:#fff;color:#233b62;font:inherit;padding:8px}
+#internet-status{font-size:13px;margin-top:10px;overflow-wrap:anywhere}
+#internet-device-status{display:grid;gap:4px;background:#eef3fc;border-radius:10px;padding:12px;margin:10px 0;font-size:14px}
+#internet-device-status.stale{background:#f3f4f6;color:#596579}
+#internet-device-status small{font-size:12px;color:#52647c;overflow-wrap:anywhere}
+#internet-device-status .error-text{color:#9b3030}
+.internet-rule-list{display:grid;gap:6px;margin-top:10px}
+.internet-rule-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #e6ebf3}
+.internet-rule-row strong{min-width:0;overflow-wrap:anywhere;font-size:14px}
+.internet-rule-row button{min-height:36px;padding:5px 10px;font-size:13px;flex:none}
+#internet-blocked-form,#internet-allowed-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:end}
+#internet-blocked-form label,#internet-allowed-form label{grid-column:1/-1;margin:4px 0 0}
+#internet-blocked-form input,#internet-allowed-form input{min-width:0}
+#internet-blocked-form button,#internet-allowed-form button{min-height:46px;white-space:nowrap}
+#internet-save-mode{width:100%;margin-top:6px}
+.internet-event{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #e6ebf3}
+.internet-event-main{display:grid;gap:3px;min-width:0}
+.internet-event-main strong{overflow-wrap:anywhere;font-size:14px}
+.internet-event-main small{font-size:11px;color:#52647c}
+.internet-event-side{display:flex;align-items:center;gap:7px;flex:none}
+.internet-event-side button{font-size:12px;min-height:36px;padding:5px 8px;white-space:nowrap}
+.event-state{font-size:12px;font-weight:700;padding:4px 7px;border-radius:7px;white-space:nowrap}
+.event-state.blocked{background:#fae8e8;color:#9b3030}
+.event-state.allowed{background:#e5f3eb;color:#276444}
+@media(max-width:420px){
+ main{padding-left:12px;padding-right:12px}
+ .dashboard-head{align-items:center;gap:6px;padding:9px}
+ .dashboard-head label{font-size:12px}
+ .dashboard-head select{font-size:14px;min-height:40px;padding:6px}
+ .head-actions{flex-direction:row;gap:4px}
+ .head-actions button{font-size:12px;min-height:38px;padding:5px 7px}
+ .actions{display:flex;flex-direction:row;gap:6px}
+ .actions button{font-size:12px;padding:7px 5px}
+ .tab-pane section{padding:14px}
+ #dashboard-nav button{font-size:13px}
+ .internet-event{align-items:flex-start}
+ .internet-event-side{gap:4px}
+}

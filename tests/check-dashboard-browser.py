@@ -22,6 +22,12 @@ def reply(route):
   elif p=='/rest/v1/sw_family_app_reports':
    value=[] if ids[1] in u.query else [{'updated_at':iso,'report':dict(schema=1,captured_at=iso,day=day,zone='UTC',baseline=False,usage_available=True,apps=[dict(package='test.one',label='시험 앱',system=False,minutes=35)],added=[],removed=[])}]
   elif p=='/rest/v1/sw_family_policies':value=[]
+  elif p=='/rest/v1/sw_family_internet_rules':
+   value=[dict(device_id=ids[0],mode='block_list',domains='bad.example',allowed_domains='school.example',use_time_schedule=True,revision=2,updated_at=iso)]
+   if route.request.method=='POST':
+    body=json.loads(route.request.post_data or '{}');value=[dict(**body,revision=3,updated_at=iso)]
+  elif p=='/rest/v1/sw_family_internet_status':value=[dict(device_id=ids[0],mode='block_list',applied_revision=2,service_state='차단 목록 DNS 필터 적용',last_error=None,last_heartbeat=iso,updated_at=iso)]
+  elif p=='/rest/v1/sw_family_internet_events':value=[dict(id=1,device_id=ids[0],domain='naver.com',app_label='카카오톡',decision='allowed',created_at=iso)]
   elif p=='/rest/v1/rpc/sw_family_create_code':value=ids[0]
   else:route.fulfill(status=404,headers=headers,body='{}');return
   route.fulfill(status=200,headers=headers,content_type='application/json',body=json.dumps(value));return
@@ -31,8 +37,9 @@ with sync_playwright() as p:
  for width in [390,1280]:
   page=b.new_page(viewport={'width':width,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.route('**/*',reply)
   page.goto('https://sw-family.test/',wait_until='load',timeout=12000);page.locator('#email').fill('test@example.com');page.locator('#password').fill('test-password');page.locator('#login').click();page.wait_for_function("document.querySelector('#home-total').textContent.includes('35분')");assert page.locator('#home-rows').inner_text().find('시험 앱')>=0
-  page.locator('[data-tab=device]').click();assert page.locator('#tab-device').is_visible();assert '미연동' in page.locator('#tab-device').inner_text();assert '앱 1개' in page.locator('#report-receipt').inner_text();assert '배터리 미수신' in page.locator('#report-receipt').inner_text()
+  page.locator('#device-details').evaluate('(e)=>e.open=true');assert '미연동' in page.locator('#device-details').inner_text();assert '앱 1개' in page.locator('#report-receipt').inner_text();assert '배터리 미수신' in page.locator('#report-receipt').inner_text()
   page.locator('[data-tab=apps]').click();assert page.locator('#app-rows').is_visible();assert '시험 앱' in page.locator('#app-rows').inner_text()
+  page.locator('[data-tab=internet]').click();page.wait_for_selector('#internet-events .internet-event');assert 'naver.com' in page.locator('#internet-events').inner_text();assert page.locator('#internet-use-time-schedule').is_checked();page.locator('#internet-events button').click();page.wait_for_function("document.querySelector('#internet-status').textContent.includes('서버 저장 확인')")
   page.locator('[data-tab=settings]').click();page.locator('#open-schedule').click();page.wait_for_function("document.querySelector('#schedule-status').textContent.includes('저장된 설정이 없습니다')");page.locator('#schedule-close').click()
   page.locator('#device-select').select_option(ids[1]);page.wait_for_function("document.querySelector('#report-meta').textContent.includes('전송된 보고서가 없습니다')");page.locator('[data-tab=home]').click();assert page.locator('#home-total').inner_text()=='보고서 없음'
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

@@ -11,7 +11,7 @@ export function createMapPanel(doc,win){
  function close(){win.clearTimeout(timeout);timeout=null;frame=null;sent=false;host.replaceChildren();host.hidden=true;closeButton.hidden=true;open.hidden=!current;status.textContent=readyText();}
  function update(entry){const next=mapLocation(entry);if(JSON.stringify(next)!==JSON.stringify(current)){current=next;close();}else if(!frame){open.hidden=!current;status.textContent=readyText();}}
  open.addEventListener('click',()=>{
-  if(!current||frame||doc.getElementById('tab-device').hidden||doc.getElementById('panel').hidden)return;
+  if(!current||frame||doc.getElementById('tab-home').hidden||!doc.getElementById('device-details').open||doc.getElementById('panel').hidden)return;
   frame=doc.createElement('iframe');frame.title='네이버 지도 — 마지막 확인 위치';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','origin');frame.className='naver-location-frame';frame.src='naver-map-frame.html';
   host.hidden=false;closeButton.hidden=false;open.hidden=true;status.textContent='지도 불러오는 중…';host.replaceChildren(frame);
   timeout=win.setTimeout(()=>{close();status.textContent='지도 응답 시간 초과 · 다시 열어 주세요.';},20000);
@@ -21,7 +21,7 @@ export function createMapPanel(doc,win){
   if(!frame||event.source!==frame.contentWindow||event.origin!=='null'||!event.data||typeof event.data!=='object')return;
   if(event.data.type==='sw-map-ready'&&!sent&&current){sent=true;const {lat,lng,accuracy_m}=current;frame.contentWindow.postMessage({type:'sw-map-coordinate',lat,lng,accuracy_m},'*');}
   else if(sent&&event.data.type==='sw-map-initialized'){win.clearTimeout(timeout);status.textContent='지도 초기화 완료 · 마지막 측정 위치 (실시간 아님)';}
-  else if(event.data.type==='sw-map-error'){const reason=event.data.reason;close();status.textContent=reason==='auth'?'네이버 지도 인증 실패 · Client ID 및 등록 도메인 확인':reason==='network'?'지도 SDK 다운로드 실패 · 네트워크 또는 차단 설정 확인':reason==='sdk'?'지도 SDK 초기화 실패 · 브라우저 환경 확인':reason==='coordinate'?'지도 입력값 확인 실패':'지도 불러오기 실패 · 네트워크 및 SDK 환경 확인';}
+  else if(event.data.type==='sw-map-error'){const auth=event.data.reason==='auth';close();status.textContent=auth?'네이버 지도 인증 실패 · Client ID 및 등록 도메인 확인':'지도 불러오기 실패 · 네트워크 및 SDK 환경 확인';}
  });
  return {update,close};
 }
