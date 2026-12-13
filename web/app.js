@@ -1,3 +1,4 @@
+import './interaction-guard.js';
 import {createMapPanel} from './naver-map-panel.js';
 import {acceptReportResponse} from './report-refresh.js';
 import {openContacts,closeContacts} from './contacts-ui.js';
@@ -18,12 +19,13 @@ function explainError(error){
  const match=message.match(/HTTP (\d{3})/);
  if(match){
   const code=Number(match[1]);
-  if(code===400)return '요청 형식 오류(HTTP 400). 서버 연동 설정과 테이블 구조를 확인하세요.';
-  if(code===401)return '인증 거부(HTTP 401). 로그인 정보, 이메일 인증 또는 공개 API 키를 확인하세요.';
-  if(code===403)return '권한 거부(HTTP 403). 요청은 서버에 도착했지만 현재 역할의 접근 권한이 없습니다. RLS/GRANT 설정을 확인하세요.';
-  if(code===404)return '요청 경로 또는 데이터베이스 테이블을 찾지 못했습니다(HTTP 404). 배포 주소와 DB 스키마를 확인하세요.';
-  if(code>=500)return `Supabase 서버 오류(HTTP ${code}). 잠시 후 다시 시도하세요.`;
-  return `Supabase가 요청에 응답했지만 처리하지 못했습니다(HTTP ${code}).`;
+  const detail=typeof error?.serverMessage==='string'&&error.serverMessage?` · ${error.serverMessage}`:'';
+  if(code===400)return '요청 형식 오류(HTTP 400). 서버가 반환한 원인'+detail;
+  if(code===401)return '인증 거부(HTTP 401). 로그인 정보, 이메일 인증 또는 공개 API 키를 확인하세요.'+detail;
+  if(code===403)return '권한 거부(HTTP 403). RLS/GRANT 설정을 확인하세요.'+detail;
+  if(code===404)return '요청 경로 또는 데이터베이스 테이블을 찾지 못했습니다(HTTP 404). 배포 주소와 DB 스키마를 확인하세요.'+detail;
+  if(code>=500)return `Supabase 서버 오류(HTTP ${code}). 잠시 후 다시 시도하세요.`+detail;
+  return `Supabase가 요청에 응답했지만 처리하지 못했습니다(HTTP ${code}).`+detail;
  }
  if(/Illegal invocation/i.test(message))return '웹 내부 통신 함수 오류입니다. 브라우저 설정이나 Supabase SQL을 변경하지 마세요.';
  if(error instanceof TypeError||/Failed to fetch|NetworkError|Load failed/i.test(message))return '브라우저가 Supabase에 연결하지 못했습니다. DNS, VPN, 광고 차단, CORS 또는 네트워크를 확인하세요.';
@@ -134,7 +136,7 @@ function renderReport(){renderHome();renderDevice();
 }
 $('app-search').addEventListener('input',renderReport);$('include-system').addEventListener('change',renderReport);$('close-report').addEventListener('click',()=>switchTab('home'));
 $('delete-report').addEventListener('click',()=>{if(!selected||!confirm('서버의 최신 앱 보고서를 삭제할까요? 자동 공유가 켜져 있으면 다음 동기화에서 다시 생성될 수 있습니다.'))return;run(async()=>{await api.deleteAppReport(selected.id);report=null;renderReport();status('서버 보고서 삭제 완료');});});
-try{api=new FamilyApi(config);api.onSessionExpired=()=>{showAccount();status('로그인 시간이 만료되었습니다. 다시 로그인하세요.',true);};status('보호자로 로그인하세요.');}catch(e){status(e.message,true);}
+try{api=new FamilyApi(config);api.onSessionExpired=()=>{showAccount();controls();status('로그인 세션이 만료되었습니다. 다시 로그인하세요.',true);};status('보호자 로그인 확인 중…');}catch(e){status(e.message,true);}
 showAccount();controls();
 $('server-check').addEventListener('click',()=>run(async()=>{
  const health=await api.checkServer();
@@ -144,7 +146,7 @@ $('database-check').addEventListener('click',()=>run(async()=>{
  await api.checkDatabase();
  status('데이터베이스 조회 경로 정상 · 보호자 인증 SELECT 요청 성공 · LIMIT 0으로 실제 행은 읽지 않았습니다. RLS의 실제 데이터 격리는 별도 검증이 필요합니다.');
 }));
-$('login-form').addEventListener('submit',e=>{e.preventDefault();const email=$('email').value.trim(),password=$('password').value;$('password').value='';run(async()=>{await api.login(email,password);showAccount();await list(await api.devices());status('로그인 완료 · 관리 시험판');});});
+$('login-form').addEventListener('submit',e=>{e.preventDefault();const email=$('email').value.trim(),password=$('password').value;$('password').value='';run(async()=>{await api.login(email,password);showAccount();await list(await api.devices());status(api.sessionPersisted?'로그인 완료 · 다음 방문부터 자동 로그인':'로그인 완료 · 브라우저 저장소를 사용할 수 없어 자동 로그인이 유지되지 않습니다.',!api.sessionPersisted);});});
 $('register').addEventListener('click',()=>{if(!$('login-form').reportValidity())return;const email=$('email').value.trim(),password=$('password').value;$('password').value='';run(async()=>{await api.register(email,password);status('가입 요청 완료. 이메일 인증 후 다시 로그인하세요.');});});
 $('logout').addEventListener('click',()=>run(async()=>{try{await api.logout();status('로그아웃 완료');}catch{status('로컬 로그아웃 완료. 서버 세션 종료는 확인되지 않았습니다.',true);}finally{showAccount();}}));
 $('refresh').addEventListener('click',()=>run(async()=>{await list(await api.devices());status('등록 목록 갱신 완료');}));
@@ -172,4 +174,21 @@ async function pollReport(){
  finally{polling=false;if(accept())await Promise.all([refreshRequests(),refreshHistory()]);}
 }
 setInterval(pollReport,60000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)locationMap.close();else pollReport();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)locationMap.close();else if(api&&!api.access&&api.hasStoredSession())restoreParentLogin();else pollReport();});
+
+async function restoreParentLogin(){
+ if(!api)return;
+ if(!api.hasStoredSession()){status('보호자로 로그인하세요.');return;}
+ status('저장된 로그인 확인 중…');
+ try{
+  const restored=await api.restoreSession();
+  if(!restored){showAccount();controls();status('로그인 세션이 만료되었습니다. 다시 로그인하세요.',true);return;}
+  showAccount();controls();
+  await list(await api.devices());
+  status(api.sessionPersisted?'자동 로그인 완료':'로그인 완료 · 이 브라우저에서는 자동 로그인 저장을 사용할 수 없습니다.');
+ }catch(e){
+  showAccount();controls();
+  status('자동 로그인 확인 실패 · 네트워크를 확인한 뒤 새로고침하세요. '+explainError(e),true);
+ }
+}
+restoreParentLogin();

@@ -13,12 +13,88 @@ export function validateConfig(c) {
   return {url,key};
 }
 export function validId(id){return typeof id==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);}
+function defaultStorage(){try{return globalThis.localStorage||null;}catch{return null;}}
+function errorDetail(text){
+  if(!text)return '';
+  try{
+    const value=JSON.parse(text);
+    if(value&&typeof value==='object')return [value.message,value.details,value.hint,value.code?`코드 ${value.code}`:''].filter(x=>typeof x==='string'&&x.trim()).join(' · ').slice(0,360);
+  }catch{}
+  return String(text).replace(/\s+/g,' ').slice(0,240);
+}
 export class FamilyApi {
   // Native browser fetch requires its global receiver, even when stored on an instance.
-  constructor(config, transport=globalThis.fetch.bind(globalThis)){Object.assign(this,validateConfig(config));this.transport=transport;this.access=null;this.onSessionExpired=null;}
-  async request(path, method='GET', body, authenticated=true, prefer=null){
-    if(authenticated&&!this.access)throw Error('먼저 보호자로 로그인하세요.');
-    const token=authenticated?this.access:null;
+  constructor(config, transport=globalThis.fetch.bind(globalThis), storage=defaultStorage()){
+    Object.assign(this,validateConfig(config));
+    this.transport=transport;this.storage=storage;
+    this.storageKey='sw-family-parent-session-v1:'+this.url;
+    this.access=null;this.refreshToken=null;this.expiresAt=0;this.refreshPromise=null;
+    this.onSessionExpired=null;this.sessionExpiredNotified=false;this.sessionPersisted=false;
+  }
+  hasStoredSession(){try{return !!this.storage?.getItem(this.storageKey);}catch{return false;}}
+  _storedRefreshToken(){
+    try{
+      const raw=this.storage?.getItem(this.storageKey);if(!raw)return null;
+      const value=JSON.parse(raw);
+      return typeof value?.refresh_token==='string'&&value.refresh_token.length>0&&value.refresh_token.length<=4096?value.refresh_token:null;
+    }catch{return null;}
+  }
+  _saveSession(result){
+    if(typeof result?.access_token!=='string'||!result.access_token)throw Error('로그인 세션 응답이 올바르지 않습니다.');
+    if(typeof result?.refresh_token!=='string'||!result.refresh_token)throw Error('로그인 유지용 세션을 받지 못했습니다. 다시 로그인하세요.');
+    this.access=result.access_token;this.refreshToken=result.refresh_token;
+    const expiresIn=Number(result.expires_in);
+    const expiresAt=Number(result.expires_at);
+    this.expiresAt=Number.isFinite(expiresAt)&&expiresAt>0?expiresAt*1000:Date.now()+(Number.isFinite(expiresIn)&&expiresIn>0?expiresIn:3600)*1000;
+    this.sessionExpiredNotified=false;this.sessionPersisted=false;
+    try{
+      if(this.storage){this.storage.setItem(this.storageKey,JSON.stringify({refresh_token:this.refreshToken,saved_at:Date.now()}));this.sessionPersisted=true;}
+    }catch{this.sessionPersisted=false;}
+  }
+  _clearSession(){
+    this.access=null;this.refreshToken=null;this.expiresAt=0;this.sessionPersisted=false;
+    try{this.storage?.removeItem(this.storageKey);}catch{}
+  }
+  _notifyExpired(){
+    this._clearSession();
+    if(!this.sessionExpiredNotified){this.sessionExpiredNotified=true;this.onSessionExpired?.();}
+  }
+  async refreshSession(){
+    if(this.refreshPromise)return this.refreshPromise;
+    const refreshToken=this.refreshToken||this._storedRefreshToken();
+    if(!refreshToken){this._clearSession();return false;}
+    this.refreshPromise=(async()=>{
+      const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),15000);
+      try{
+        const res=await this.transport(this.url+'/auth/v1/token?grant_type=refresh_token',{
+          method:'POST',headers:{apikey:this.key,Accept:'application/json','Content-Type':'application/json'},
+          body:JSON.stringify({refresh_token:refreshToken}),redirect:'error',cache:'no-store',signal:ctl.signal
+        });
+        const text=await res.text();
+        if(!res.ok){
+          const detail=errorDetail(text);
+          if(res.status===400||res.status===401){this._clearSession();return false;}
+          const err=new Error(`로그인 세션 갱신 실패 (HTTP ${res.status})${detail?' · '+detail:''}`);err.status=res.status;err.serverMessage=detail;throw err;
+        }
+        const result=text?JSON.parse(text):null;
+        if(!result?.access_token||!result?.refresh_token||result.user?.is_anonymous===true){this._clearSession();return false;}
+        this._saveSession(result);return true;
+      }finally{clearTimeout(timeout);}
+    })();
+    try{return await this.refreshPromise;}finally{this.refreshPromise=null;}
+  }
+  async restoreSession(){
+    if(this.access)return true;
+    if(!this.hasStoredSession())return false;
+    return await this.refreshSession();
+  }
+  async _accessToken(){
+    if(this.access&&(!this.expiresAt||this.expiresAt-Date.now()>60000))return this.access;
+    return await this.refreshSession()?this.access:null;
+  }
+  async request(path, method='GET', body, authenticated=true, prefer=null, retryAuth=true){
+    const token=authenticated?await this._accessToken():null;
+    if(authenticated&&!token)throw Error('먼저 보호자로 로그인하세요.');
     const headers={apikey:this.key,Accept:'application/json'};
     if(prefer)headers.Prefer=prefer;
     if(authenticated)headers.Authorization=`Bearer ${token}`;
@@ -27,9 +103,17 @@ export class FamilyApi {
     try {
       const res=await this.transport(this.url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',signal:ctl.signal});
       if(authenticated&&token!==this.access)throw Error('이전 로그인 응답이므로 무시했습니다.');
-      if(!res.ok){if(authenticated&&res.status===401){this.access=null;this.onSessionExpired?.();}throw Error(`서버 요청 실패 (HTTP ${res.status}). 로그인 또는 서버 설정을 확인하세요.`);}
       const text=await res.text();
       if(authenticated&&token!==this.access)throw Error('이전 로그인 응답이므로 무시했습니다.');
+      if(!res.ok){
+        if(authenticated&&res.status===401&&retryAuth&&token===this.access){
+          const refreshed=await this.refreshSession();
+          if(refreshed)return await this.request(path,method,body,true,prefer,false);
+        }
+        if(authenticated&&res.status===401)this._notifyExpired();
+        const detail=errorDetail(text);
+        const err=new Error(`서버 요청 실패 (HTTP ${res.status})${detail?' · '+detail:''}`);err.status=res.status;err.serverMessage=detail;throw err;
+      }
       return text?JSON.parse(text):null;
     } finally {clearTimeout(timeout);}
   }
@@ -43,15 +127,16 @@ export class FamilyApi {
     if(!Array.isArray(rows)||rows.length!==0)throw Error('데이터베이스 읽기 전용 검사 응답 형식 오류');
     return {table:'sw_family_devices',rowsReturned:0};
   }
-  async register(email,password){
-    await this.request('/auth/v1/signup','POST',{email,password},false);
-  }
+  async register(email,password){await this.request('/auth/v1/signup','POST',{email,password},false);}
   async login(email,password){
     const result=await this.request('/auth/v1/token?grant_type=password','POST',{email,password},false);
-    if(!result?.access_token || result.user?.is_anonymous!==false)throw Error('이메일 인증을 마친 보호자 계정이 필요합니다.');
-    this.access=result.access_token;
+    if(!result?.access_token||result.user?.is_anonymous!==false)throw Error('이메일 인증을 마친 보호자 계정이 필요합니다.');
+    this._saveSession(result);
   }
-  async logout(){try{if(this.access)await this.request('/auth/v1/logout?scope=local','POST',{});}finally{this.access=null;}}
+  async logout(){
+    try{if(this.access)await this.request('/auth/v1/logout?scope=local','POST',{});}
+    finally{this._clearSession();}
+  }
   async devices(){return await this.request('/rest/v1/sw_family_devices?select=id,label,created_at&order=created_at.desc');}
   async createCode(label){
     const value=String(label).trim();if(!value||Array.from(value).length>60)throw Error('기기 이름은 1~60자로 입력하세요.');

@@ -6,7 +6,7 @@ const id='8c23db81-377b-4af0-9e69-1234567890ab';
 test('default transport preserves native fetch receiver across auth and data calls',async()=>{
  const original=globalThis.fetch;
  const calls=[];
- const replies=[{name:'GoTrue',version:'v2.test'}, {id}, {access_token:'test-token',user:{is_anonymous:false}}, [], [], id, null];
+ const replies=[{name:'GoTrue',version:'v2.test'}, {id}, {access_token:'test-token',refresh_token:'test-refresh',expires_in:3600,user:{is_anonymous:false}}, [], [], id, null];
  try{
   globalThis.fetch=function(url,options){
    'use strict';

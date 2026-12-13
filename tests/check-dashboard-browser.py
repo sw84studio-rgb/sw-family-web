@@ -16,7 +16,7 @@ def reply(route):
   route.fulfill(status=200,content_type=mimetypes.guess_type(str(f))[0] or 'application/octet-stream',body=f.read_bytes());return
  if u.hostname and u.hostname.endswith('.supabase.co'):
   if route.request.method=='OPTIONS':route.fulfill(status=204,headers=headers,body='');return
-  if p=='/auth/v1/token':value={'access_token':'synthetic-token','user':{'is_anonymous':False}}
+  if p=='/auth/v1/token':value={'access_token':'synthetic-token','refresh_token':'synthetic-refresh','expires_in':3600,'user':{'is_anonymous':False}}
   elif p=='/auth/v1/logout':value=None
   elif p=='/rest/v1/sw_family_devices':value=[] if 'limit=0' in u.query else records
   elif p=='/rest/v1/sw_family_app_reports':

@@ -9,6 +9,7 @@ cache={}
 def module(name):
     if name in cache:return cache[name]
     s=(root/name).read_text()
+    s=re.sub(r"(?m)^import\s+(['\"])\./([^'\"]+)\1\s*;",lambda m:'import '+json.dumps(module(m[2]))+';',s)
     s=re.sub(r"(?<=from )(['\"])\./([^'\"]+)\1",lambda m:json.dumps(module(m[2])),s)
     cache[name]='data:text/javascript;base64,'+base64.b64encode(s.encode()).decode()
     return cache[name]
@@ -21,7 +22,7 @@ now=datetime.datetime.now(datetime.timezone.utc); iso=now.isoformat();day=now.da
 ids=['8c23db81-377b-4af0-9e69-1234567890ab','8c23db81-377b-4af0-9e69-1234567890ac'];req='8c23db81-377b-4af0-9e69-1234567890ad'
 fixture=dict(ids=ids,req=req,now=iso,expiry=expiry,day=day)
 setup='''f=>{const report={schema:1,captured_at:f.now,day:f.day,zone:'UTC',baseline:false,usage_available:true,apps:[{package:'test.one',label:'시험 앱',system:false,minutes:35}],added:[],removed:[]};const devices=f.ids.map((id,i)=>({id,label:'시험 기기 '+(i+1),created_at:f.now}));let pending={id:f.req,device_id:f.ids[0],app_package:'test.one',created_at:f.now,expires_at:f.expiry,state:'pending',approved_minutes:null,decided_at:null};let days=[{day:f.day,report,updated_at:f.now}];window.fetch=async(url,options)=>{const u=new URL(url),p=u.pathname;let data;
-if(p==='/auth/v1/token')data={access_token:'synthetic-token',user:{is_anonymous:false}};
+if(p==='/auth/v1/token')data={access_token:'synthetic-token',refresh_token:'synthetic-refresh',expires_in:3600,user:{is_anonymous:false}};
 else if(p==='/auth/v1/logout')data=null;
 else if(p==='/rest/v1/sw_family_devices')data=devices;
 else if(p==='/rest/v1/sw_family_app_reports')data=u.search.includes(f.ids[1])?[]:[{report,updated_at:f.now}];
